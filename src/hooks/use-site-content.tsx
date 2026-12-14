@@ -203,7 +203,12 @@ function QueryBridge({ onData }: { onData: (next: SiteContent) => void }) {
     };
     onData({
       profile: liveProfile,
-      projects: data.projects.map(normalizeProject),
+      // Fall back to the static cards when the live table is empty, so the Work
+      // grid never renders blank just because the table is unseeded.
+      projects:
+        data.projects && data.projects.length > 0
+          ? data.projects.map(normalizeProject)
+          : selectedWorks,
       terminal: data.content.terminal,
       background: data.background,
       backgroundImageUrl: data.backgroundImageUrl ?? null,

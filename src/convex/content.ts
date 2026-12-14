@@ -664,6 +664,116 @@ export const clearProjectImage = mutation({
 
 // ── Seed (run once) ─────────────────────────────────────────────────────────────
 
+/**
+ * Backfill the default work projects when the `projects` table is empty.
+ *
+ * `seedDefaults` below returns early if a `siteContent` row already exists, so a
+ * deployment that has content but no project rows ends up with an empty Work
+ * section. This mutation fills only the gap and is a no-op once rows exist.
+ *
+ * Not owner-gated — like `seedDefaults`, `npx convex run` executes as a system
+ * caller with no signed-in user. It writes only the public default project list,
+ * and only when the table is empty, so it can't overwrite owner edits.
+ */
+/**
+ * Backfill blank editable content on an already-seeded row.
+ *
+ * A row can exist but still be a stub (empty `about`, blank `objective`, no
+ * socials, no rotating hero words) — `getEditable` then returns non-null, so the
+ * public site's static fallbacks never engage and sections render blank. This
+ * fills ONLY the empty fields; anything the owner has written is left alone.
+ *
+ * Not owner-gated for the same reason as `seedDefaults`: `npx convex run` has no
+ * signed-in user, and this can only write the public defaults into empty fields.
+ */
+export const backfillBlankContent = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const existing = await ctx.db.query("siteContent").first();
+    if (!existing) return { updated: false, reason: "no siteContent row" };
+
+    const patch: Record<string, unknown> = {};
+
+    if (!existing.about?.some((p) => p.trim())) {
+      patch.about = [
+        "I'm a final year Computer Science undergraduate and full stack developer focused on building practical software that solves real world problems. I turn ideas into real, shipped products by combining full stack development, AI, automation, and computer vision. From scalable web applications to real time intelligent systems, I enjoy building products that are useful, reliable, and easy to use.",
+      ];
+    }
+    if (!existing.objective?.trim()) {
+      patch.objective =
+        "I am seeking a Software Developer role where I can apply my skills in full stack development, AI, automation, and computer vision to build practical and impactful software. I enjoy solving real world problems, learning new technologies, and turning ideas into reliable products while growing as a software engineer.";
+    }
+    if (!existing.socials?.length) {
+      patch.socials = [
+        { label: "GitHub", href: "https://github.com/CodeNexus404" },
+        {
+          label: "LinkedIn",
+          href: "https://www.linkedin.com/in/sahil-shedge-a99401292/",
+        },
+        { label: "X / Twitter", href: "https://x.com/sahilshedge05" },
+        { label: "Email", href: "mailto:shedgesahil2005@gmail.com" },
+      ];
+    }
+    if (!existing.hero?.rotating?.length) {
+      patch.hero = {
+        constant: existing.hero?.constant || "Stay",
+        rotating: ["Consistent", "Curious", "Shipping", "Building", "Learning"],
+      };
+    }
+
+    if (Object.keys(patch).length === 0) {
+      return { updated: false, reason: "nothing blank" };
+    }
+    await ctx.db.patch(existing._id, patch);
+    return { updated: true, fields: Object.keys(patch) };
+  },
+});
+
+export const seedProjectsIfEmpty = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const existing = await ctx.db.query("projects").collect();
+    if (existing.length > 0) return { inserted: 0, skipped: existing.length };
+
+    const defaults = [
+      {
+        name: "SocialFlow",
+        description:
+          "AI-powered multi-platform content automation for creators — publish, schedule and analyze YouTube & Instagram content with AI-generated metadata, real-time analytics and n8n workflow automation.",
+        technologies: ["React.js", "Prisma", "n8n automation", "Google APIs"],
+        githubUrl: "https://github.com/CodeNexus404/SocialFlow",
+      },
+      {
+        name: "Nexference",
+        description:
+          "AI coding gateway switcher — browse live free models across 14 AI gateways and apply the right Anthropic / OpenAI / Gemini config to Claude Code or any client in one click.",
+        technologies: ["JavaScript", "Node.js", "LLMs", "Claude Code"],
+        githubUrl: "https://github.com/CodeNexus404/Nexference",
+      },
+      {
+        name: "Driver Safety AI",
+        description:
+          "Real-time computer-vision system that detects risky driving behaviors — phone usage, missing seatbelts, helmet violations — with YOLOv8 + OpenCV, providing live alerts and automated logging.",
+        technologies: ["Python", "YOLOv8", "OpenCV", "Computer Vision"],
+        githubUrl: "https://github.com/CodeNexus404/driver-safety-ai",
+      },
+      {
+        name: "Poshara",
+        description:
+          "A platform connecting restaurants, NGOs and volunteers for surplus food distribution, using OCR & ML-based freshness assessment to route safe food to where it is needed.",
+        technologies: ["OCR", "Machine Learning", "Web App"],
+        liveUrl: "https://poshara.netlify.app/",
+        githubUrl: "https://github.com/CodeNexus404/Poshara",
+      },
+    ];
+
+    for (let i = 0; i < defaults.length; i++) {
+      await ctx.db.insert("projects", { ...defaults[i], order: i + 1 });
+    }
+    return { inserted: defaults.length, skipped: 0 };
+  },
+});
+
 export const seedDefaults = mutation({
   args: {},
   handler: async (ctx) => {

@@ -54,6 +54,15 @@ export default function About() {
   const { profile: liveProfile } = useSiteContent();
   const [btech, hsc, ssc] = profile.educationHistory;
 
+  // Fall back to the static copy whenever the live row is blank (a partially
+  // seeded deployment would otherwise render an empty statement card).
+  const aboutText = liveProfile.about?.[0]?.trim()
+    ? liveProfile.about[0]
+    : profile.about[0];
+  const objectiveText = liveProfile.objective?.trim()
+    ? liveProfile.objective
+    : profile.objective;
+
   return (
     <section id="about" className="relative scroll-mt-24 px-6 py-28 sm:py-36">
       <div className="mx-auto max-w-5xl">
@@ -71,13 +80,13 @@ export default function About() {
             <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-muted-foreground">{"// statement"}</p>
             <div className="mt-6 overflow-hidden">
               <WordReveal
-                text={liveProfile.about[0]}
+                text={aboutText}
                 className="font-display text-2xl leading-snug tracking-tight text-foreground sm:text-3xl"
                 staggerDelay={0.04}
               />
             </div>
             <div className="mt-8 rounded-2xl border border-accent/15 bg-accent/5 p-5">
-              <p className="font-mono text-xs leading-relaxed text-muted-foreground sm:text-sm">{liveProfile.objective}</p>
+              <p className="font-mono text-xs leading-relaxed text-muted-foreground sm:text-sm">{objectiveText}</p>
             </div>
           </motion.div>
         </Spotlight>

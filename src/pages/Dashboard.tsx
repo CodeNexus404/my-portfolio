@@ -24,7 +24,7 @@ import { LiveProvider, LivePreview, LiveError, LiveContext } from "react-live";
 import { GrainGradient } from "@paper-design/shaders-react";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
-import { profile as staticProfile, selectedWorks, experience as staticExperience, skills as staticSkills } from "@/data/portfolio";
+import { profile as staticProfile, selectedWorks, experience as staticExperience, skills as staticSkills, codeQuotes } from "@/data/portfolio";
 import { brandFor, ICON_KEYS } from "@/components/portfolio/skillBrands";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useSiteContent } from "@/hooks/use-site-content";
@@ -41,7 +41,52 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 
-type Tab = "inbox" | "work" | "content" | "experience" | "skills" | "terminal" | "background" | "resume";
+type Tab = "inbox" | "work" | "content" | "about" | "experience" | "skills" | "terminal" | "background" | "resume";
+
+/**
+ * Defaults used by the Background/Terminal tabs while the live query is still
+ * loading (or when nothing has been saved yet). These mirror the public site's
+ * fallbacks so the editor never renders blank.
+ */
+const DEFAULT_BACKGROUND_STATE: {
+  mode: "shader" | "image" | "custom";
+  colorBack: string;
+  colors: string[];
+  softness: number;
+  intensity: number;
+  noise: number;
+  speed: number;
+  scale: number;
+  rotation: number;
+  offsetX: number;
+  offsetY: number;
+  shape: string;
+  customType?: "html" | "react";
+  customCss?: string;
+} = {
+  mode: "shader",
+  colorBack: "hsl(0, 0%, 0%)",
+  colors: ["hsl(193, 85%, 66%)", "hsl(196, 100%, 83%)", "hsl(195, 100%, 50%)"],
+  softness: 0.5,
+  intensity: 0.3,
+  noise: 0,
+  speed: 1,
+  scale: 1,
+  rotation: 0,
+  offsetX: 0,
+  offsetY: 0,
+  shape: "corners",
+  customType: "html",
+  customCss: "",
+};
+
+const DEFAULT_TERMINAL_STATE = {
+  prompt: "sahil@portfolio:~$",
+  bootLines: [] as { type: string; text: string }[],
+  defaultCommands: [] as string[],
+  commandDescriptions: {} as Record<string, string>,
+  commandResponses: {} as Record<string, string[]>,
+};
 
 function formatDate(ts: number) {
   return new Date(ts).toLocaleString(undefined, {
@@ -948,6 +993,112 @@ function WorkTab() {
 
 // ── Content tab ──────────────────────────────────────────────────────────────────
 
+/**
+ * About tab — edits the public About statement + objective (saved through
+ * updateAboutObjective) and shows the read-only pieces of that section
+ * (education timeline, stats, thoughts.log) so the owner can see everything the
+ * section renders in one place.
+ */
+function AboutTab() {
+  const data = useQuery(api.content.getEditable);
+  const updateAboutObjective = useMutation(api.content.updateAboutObjective);
+
+  const liveAbout = data?.content.about ?? [];
+  const about = liveAbout[0]?.trim() ? liveAbout : staticProfile.about;
+  const objective = data?.content.objective?.trim()
+    ? data.content.objective
+    : staticProfile.objective;
+
+  const [aboutVal, setAboutVal] = useState(about.join("\n"));
+  const [objectiveVal, setObjectiveVal] = useState(objective);
+
+  useEffect(() => {
+    setAboutVal(about.join("\n"));
+    setObjectiveVal(objective);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+
+  const save = async () => {
+    try {
+      await updateAboutObjective({
+        about: aboutVal.split("\n").map((p) => p.trim()).filter(Boolean),
+        objective: objectiveVal.trim(),
+      });
+      toast.success("About section saved.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Save failed.");
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Card title="Statement">
+        <Label className="text-xs">About paragraphs (one per line)</Label>
+        <Textarea
+          value={aboutVal}
+          onChange={(e) => setAboutVal(e.target.value)}
+          rows={5}
+          placeholder="I'm a final year Computer Science undergraduate…"
+        />
+        <Label className="mt-3 text-xs">Objective</Label>
+        <Textarea
+          value={objectiveVal}
+          onChange={(e) => setObjectiveVal(e.target.value)}
+          rows={4}
+          placeholder="I am seeking a Software Developer role…"
+        />
+        <div className="mt-3 flex flex-col items-end gap-1.5">
+          <Button type="button" size="sm" className="cursor-pointer gap-2" onClick={save}>
+            <Send className="size-3.5" /> Save about
+          </Button>
+          <p className="text-[11px] text-muted-foreground">
+            Changes apply to the live site only after you save.
+          </p>
+        </div>
+      </Card>
+
+      <Card title="Education">
+        <div className="flex flex-col gap-3">
+          {staticProfile.educationHistory.map((edu) => (
+            <div key={edu.school} className="rounded-lg border border-border/60 p-3">
+              <p className="text-sm font-medium">{edu.credential}</p>
+              <p className="mt-1 font-mono text-[11px] text-muted-foreground">{edu.school}</p>
+              <p className="mt-1 font-mono text-[11px] text-primary">{edu.score}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          Education is set in src/data/portfolio.ts and is not editable here yet.
+        </p>
+      </Card>
+
+      <Card title="Stats">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {staticProfile.stats.map((stat) => (
+            <div key={stat.label} className="rounded-lg border border-border/60 p-3 text-center">
+              <p className="font-display text-2xl font-bold">{stat.value}</p>
+              <p className="mt-1 font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+                {stat.label}
+              </p>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card title="Thoughts.log">
+        <p className="text-sm text-muted-foreground">
+          Rotating code quotes shown beneath the stats. Sourced from{" "}
+          <span className="font-mono text-foreground">codeQuotes</span> in
+          src/data/portfolio.ts.
+        </p>
+        <p className="font-mono text-[11px] text-muted-foreground">
+          {codeQuotes.length} quotes in rotation
+        </p>
+      </Card>
+    </div>
+  );
+}
+
 function ContentTab() {
   const data = useQuery(api.content.getEditable);
   const updateHero = useMutation(api.content.updateHero);
@@ -1818,7 +1969,14 @@ function BackgroundPreview({
 // ── Background tab ────────────────────────────────────────────────────────────
 
 function BackgroundTab() {
-  const { background, backgroundImageUrl } = useSiteContent();
+  // Read the live row straight from Convex. `useSiteContent()` is NOT used here
+  // because <SiteContentProvider> only wraps the public Landing page — in the
+  // dashboard it would resolve to the default EMPTY context, and re-syncing
+  // against that after a save would snap the preview back to the defaults.
+  const data = useQuery(api.content.getEditable);
+  const background: typeof DEFAULT_BACKGROUND_STATE =
+    data?.background ?? DEFAULT_BACKGROUND_STATE;
+  const backgroundImageUrl = data?.backgroundImageUrl ?? null;
   const updateBackground = useMutation(api.content.updateBackground);
   const createUploadUrl = useMutation(api.content.createUploadUrl);
   const setBackgroundImage = useMutation(api.content.setBackgroundImage);
@@ -2104,7 +2262,10 @@ function BackgroundTab() {
 }
 
 function TerminalTab() {
-  const { terminal } = useSiteContent();
+  // Read the live row directly — <SiteContentProvider> only wraps the public
+  // page, so `useSiteContent()` would return the default EMPTY context here.
+  const data = useQuery(api.content.getEditable);
+  const terminal = data?.content.terminal ?? DEFAULT_TERMINAL_STATE;
   const updateTerminal = useMutation(api.content.updateTerminal);
 
   // Seed from the live (saved) terminal, but fall back to the content already
@@ -2567,7 +2728,7 @@ function DashboardShell() {
   // stored value isn't a known tab.
   const [tab, setTab] = useState<Tab>(() => {
     const saved = typeof window !== "undefined" ? window.localStorage.getItem("dashboard-tab") : null;
-    const valid: Tab[] = ["inbox", "work", "content", "experience", "skills", "terminal", "background", "resume"];
+    const valid: Tab[] = ["inbox", "work", "content", "about", "experience", "skills", "terminal", "background", "resume"];
     return saved && valid.includes(saved as Tab) ? (saved as Tab) : "inbox";
   });
   const selectTab = (t: Tab) => {
@@ -2635,6 +2796,7 @@ function DashboardShell() {
     { id: "inbox", label: "Inbox" },
     { id: "work", label: "Work" },
     { id: "content", label: "Content" },
+    { id: "about", label: "About" },
     { id: "experience", label: "Experience" },
     { id: "skills", label: "Skills" },
     { id: "terminal", label: "Terminal" },
@@ -2746,6 +2908,8 @@ function DashboardShell() {
               <WorkTab />
             ) : tab === "content" ? (
               <ContentTab />
+            ) : tab === "about" ? (
+              <AboutTab />
             ) : tab === "experience" ? (
               <ExperienceTab />
             ) : tab === "skills" ? (

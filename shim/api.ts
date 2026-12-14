@@ -45,6 +45,8 @@ export const api = {
     setResume: node("content:setResume"),
     resetResume: node("content:resetResume"),
     seedDefaults: node("content:seedDefaults"),
+    seedProjectsIfEmpty: node("content:seedProjectsIfEmpty"),
+    backfillBlankContent: node("content:backfillBlankContent"),
   },
 };
 

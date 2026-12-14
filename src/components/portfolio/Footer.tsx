@@ -15,6 +15,10 @@ function SocialIcon({ label }: { label: string }) {
 
 export default function Footer() {
   const { profile: liveProfile } = useSiteContent();
+  // An empty live `socials` array would render an empty Socials column, so fall
+  // back to the static list from src/data/portfolio.ts.
+  const socials =
+    liveProfile.socials.length > 0 ? liveProfile.socials : profile.socials;
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -44,14 +48,25 @@ export default function Footer() {
 
           {/* Social Column */}
           <div className="order-2 md:order-2 w-full md:w-1/3 flex flex-col justify-start">
-            <p className="font-mono text-xs font-semibold uppercase tracking-wider text-primary/80 mb-4">Social</p>
+            <p className="font-mono text-xs font-semibold uppercase tracking-wider text-primary/80 mb-4">Socials</p>
             <div className="flex flex-col gap-2">
-              {liveProfile.socials.map((social) => (
-                <a key={social.label} href={social.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 font-mono text-xs text-muted-foreground hover:text-foreground transition-colors">
-                  <SocialIcon label={social.label} />
-                  {social.label}
-                </a>
-              ))}
+              {socials.map((social) => {
+                // mailto: links must not open a blank tab.
+                const isExternal = /^https?:/i.test(social.href);
+                return (
+                  <a
+                    key={social.label}
+                    href={social.href}
+                    {...(isExternal
+                      ? { target: "_blank", rel: "noreferrer" }
+                      : {})}
+                    className="inline-flex items-center gap-2 font-mono text-xs text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    <SocialIcon label={social.label} />
+                    {social.label}
+                  </a>
+                );
+              })}
             </div>
           </div>
 
