@@ -71,6 +71,23 @@ type SiteBackground = {
   imageStorageId?: string;
   customType?: "html" | "react";
   customCss?: string;
+  /** Image framing applied to an uploaded background. */
+  imageSettings?: ImageSettings;
+};
+
+/** How an uploaded image is framed behind the page. */
+export type ImageSettings = {
+  fit: "cover" | "contain" | "fill";
+  positionX: number;
+  positionY: number;
+  scale: number;
+  rotation: number;
+  brightness: number;
+  contrast: number;
+  saturate: number;
+  blur: number;
+  overlayColor: string;
+  overlayOpacity: number;
 };
 
 type SiteContent = {
@@ -210,7 +227,10 @@ function QueryBridge({ onData }: { onData: (next: SiteContent) => void }) {
           ? data.projects.map(normalizeProject)
           : selectedWorks,
       terminal: data.content.terminal,
-      background: data.background,
+      background: {
+        ...data.background,
+        imageSettings: data.background.imageSettings ?? undefined,
+      },
       backgroundImageUrl: data.backgroundImageUrl ?? null,
       // Fall back to the static cards when the live table is empty (unseeded) or
       // absent, so the three original experience entries never vanish.

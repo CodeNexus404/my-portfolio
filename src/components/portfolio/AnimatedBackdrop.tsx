@@ -11,7 +11,7 @@ import {
 import { GrainGradient } from "@paper-design/shaders-react";
 import { LiveProvider, LivePreview, LiveError } from "react-live";
 import { useScopedTheme } from "@/theme/theme";
-import { useSiteContent } from "@/hooks/use-site-content";
+import { useSiteContent, type ImageSettings } from "@/hooks/use-site-content";
 
 /**
  * Fixed full-screen background — an exact copy of aarab.me's background
@@ -181,13 +181,59 @@ export default function AnimatedBackdrop() {
     );
   }
   if (background.mode === "image" && backgroundImageUrl) {
+    const s: ImageSettings = {
+      fit: "cover",
+      positionX: 50,
+      positionY: 50,
+      scale: 1,
+      rotation: 0,
+      brightness: 1,
+      contrast: 1,
+      saturate: 1,
+      blur: 0,
+      overlayColor: "#000000",
+      overlayOpacity: 0,
+      ...background.imageSettings,
+    };
     return (
-      <img
-        src={backgroundImageUrl}
-        alt=""
-        className="absolute inset-0 h-full w-full object-cover"
-        aria-hidden
-      />
+      <div className="absolute inset-0 h-full w-full overflow-hidden" aria-hidden>
+        <div
+          className="h-full w-full"
+          style={{
+            // Scaling the wrapper (not the img) keeps the filters and overlay
+            // aligned with the visible crop.
+            transform: `scale(${s.scale}) rotate(${s.rotation}deg)`,
+            transformOrigin: `${s.positionX}% ${s.positionY}%`,
+            filter: [
+              s.brightness !== 1 ? `brightness(${s.brightness})` : "",
+              s.contrast !== 1 ? `contrast(${s.contrast})` : "",
+              s.saturate !== 1 ? `saturate(${s.saturate})` : "",
+              s.blur > 0 ? `blur(${s.blur}px)` : "",
+            ]
+              .filter(Boolean)
+              .join(" ") || undefined,
+          }}
+        >
+          <img
+            src={backgroundImageUrl}
+            alt=""
+            className="h-full w-full"
+            style={{
+              objectFit: s.fit,
+              objectPosition: `${s.positionX}% ${s.positionY}%`,
+            }}
+          />
+        </div>
+        {s.overlayOpacity > 0 ? (
+          <div
+            className="absolute inset-0"
+            style={{
+              backgroundColor: s.overlayColor,
+              opacity: s.overlayOpacity,
+            }}
+          />
+        ) : null}
+      </div>
     );
   }
 

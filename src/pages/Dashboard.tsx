@@ -27,7 +27,7 @@ import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { profile as staticProfile, selectedWorks, experience as staticExperience, skills as staticSkills, codeQuotes } from "@/data/portfolio";
 import { brandFor, ICON_KEYS } from "@/components/portfolio/skillBrands";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useSiteContent } from "@/hooks/use-site-content";
+import { useSiteContent, type ImageSettings } from "@/hooks/use-site-content";
 import { useScopedTheme, ThemeScopeProvider } from "@/theme/theme";
 import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -63,6 +63,7 @@ const DEFAULT_BACKGROUND_STATE: {
   shape: string;
   customType?: "html" | "react";
   customCss?: string;
+  imageSettings?: ImageSettings;
 } = {
   mode: "shader",
   colorBack: "hsl(0, 0%, 0%)",
@@ -78,6 +79,21 @@ const DEFAULT_BACKGROUND_STATE: {
   shape: "corners",
   customType: "html",
   customCss: "",
+};
+
+/** Neutral framing for an uploaded background image. */
+const DEFAULT_IMAGE_SETTINGS: ImageSettings = {
+  fit: "cover",
+  positionX: 50,
+  positionY: 50,
+  scale: 1,
+  rotation: 0,
+  brightness: 1,
+  contrast: 1,
+  saturate: 1,
+  blur: 0,
+  overlayColor: "#000000",
+  overlayOpacity: 0,
 };
 
 const DEFAULT_TERMINAL_STATE = {
@@ -1874,6 +1890,47 @@ const DEFAULT_COMMAND_DESCRIPTIONS: Record<string, string> = {
  * look after saving. Reflects the current (unsaved) colorBack / colors / params,
  * or the uploaded image when in image mode.
  */
+/** Labelled range input with a live value readout. */
+function ImageSlider({
+  label,
+  value,
+  min,
+  max,
+  step,
+  suffix,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  suffix: string;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <div>
+      <div className="flex items-baseline justify-between">
+        <Label className="text-[11px]">{label}</Label>
+        <span className="font-mono text-[11px] text-muted-foreground">
+          {Number.isInteger(step) ? Math.round(value) : value.toFixed(2)}
+          {suffix}
+        </span>
+      </div>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="mt-2 w-full accent-primary"
+        aria-label={label}
+      />
+    </div>
+  );
+}
+
 function BackgroundPreview({
   mode,
   colorBack,
@@ -1975,7 +2032,8 @@ function BackgroundTab() {
   // against that after a save would snap the preview back to the defaults.
   const data = useQuery(api.content.getEditable);
   const background: typeof DEFAULT_BACKGROUND_STATE =
-    data?.background ?? DEFAULT_BACKGROUND_STATE;
+    (data?.background as typeof DEFAULT_BACKGROUND_STATE | undefined) ??
+    DEFAULT_BACKGROUND_STATE;
   const backgroundImageUrl = data?.backgroundImageUrl ?? null;
   const updateBackground = useMutation(api.content.updateBackground);
   const createUploadUrl = useMutation(api.content.createUploadUrl);
@@ -1986,6 +2044,10 @@ function BackgroundTab() {
   const [colors, setColors] = useState<string[]>(background.colors);
   const [customType, setCustomType] = useState<"html" | "react">(background.customType ?? "html");
   const [customCss, setCustomCss] = useState(background.customCss ?? "");
+  const [imageSettings, setImageSettings] = useState<ImageSettings>({
+    ...DEFAULT_IMAGE_SETTINGS,
+    ...(background.imageSettings ?? {}),
+  });
   const [params, setParams] = useState({
     softness: background.softness,
     intensity: background.intensity,
@@ -2007,6 +2069,7 @@ function BackgroundTab() {
     setColors(background.colors);
     setCustomType(background.customType ?? "html");
     setCustomCss(background.customCss ?? "");
+    setImageSettings({ ...DEFAULT_IMAGE_SETTINGS, ...(background.imageSettings ?? {}) });
     setParams({
       softness: background.softness,
       intensity: background.intensity,
@@ -2030,9 +2093,10 @@ function BackgroundTab() {
           colors,
           ...params,
           shape: params.shape as ShaderShape,
+          imageSettings,
           ...(mode === "custom"
             ? { customType, customCss }
-            : { customType: "html", customCss: "" }),
+            : { customType: "html" as const, customCss: "" }),
         },
       });
       toast.success("Background saved.");
@@ -2059,6 +2123,7 @@ function BackgroundTab() {
     });
     setCustomType("html");
     setCustomCss("");
+    setImageSettings({ ...DEFAULT_IMAGE_SETTINGS });
     toast.info("Reset to current default shader — press Save to apply.");
   };
 
@@ -2183,6 +2248,75 @@ function BackgroundTab() {
             {uploading ? "Uploading…" : "Choose image (max 8 MB)"}
             <input type="file" accept="image/*" className="hidden" onChange={onImage} disabled={uploading} />
           </label>
+
+          {/* Framing + grading — crop and tune the photo without another app. */}
+          <div className="mt-5 flex flex-col gap-4 border-t border-border/60 pt-4">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              Adjust image
+            </p>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {(["cover", "contain", "fill"] as const).map((fit) => (
+                <button
+                  key={fit}
+                  type="button"
+                  onClick={() => setImageSettings((s) => ({ ...s, fit }))}
+                  className={cn(
+                    "cursor-pointer rounded-lg border px-3 py-2 font-mono text-[11px] capitalize transition-colors",
+                    imageSettings.fit === fit
+                      ? "border-primary bg-primary/10 text-foreground"
+                      : "border-border text-muted-foreground hover:border-primary/40",
+                  )}
+                >
+                  {fit}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <ImageSlider label="Horizontal position" value={imageSettings.positionX} min={0} max={100} step={1} suffix="%" onChange={(v) => setImageSettings((s) => ({ ...s, positionX: v }))} />
+              <ImageSlider label="Vertical position" value={imageSettings.positionY} min={0} max={100} step={1} suffix="%" onChange={(v) => setImageSettings((s) => ({ ...s, positionY: v }))} />
+              <ImageSlider label="Zoom" value={imageSettings.scale} min={1} max={3} step={0.05} suffix="×" onChange={(v) => setImageSettings((s) => ({ ...s, scale: v }))} />
+              <ImageSlider label="Rotation" value={imageSettings.rotation} min={-180} max={180} step={1} suffix="°" onChange={(v) => setImageSettings((s) => ({ ...s, rotation: v }))} />
+              <ImageSlider label="Brightness" value={imageSettings.brightness} min={0.2} max={2} step={0.05} suffix="×" onChange={(v) => setImageSettings((s) => ({ ...s, brightness: v }))} />
+              <ImageSlider label="Contrast" value={imageSettings.contrast} min={0.2} max={2} step={0.05} suffix="×" onChange={(v) => setImageSettings((s) => ({ ...s, contrast: v }))} />
+              <ImageSlider label="Saturation" value={imageSettings.saturate} min={0} max={2} step={0.05} suffix="×" onChange={(v) => setImageSettings((s) => ({ ...s, saturate: v }))} />
+              <ImageSlider label="Blur" value={imageSettings.blur} min={0} max={20} step={0.5} suffix="px" onChange={(v) => setImageSettings((s) => ({ ...s, blur: v }))} />
+              <ImageSlider label="Overlay strength" value={imageSettings.overlayOpacity} min={0} max={1} step={0.02} suffix="" onChange={(v) => setImageSettings((s) => ({ ...s, overlayOpacity: v }))} />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Label className="text-[11px]">Overlay colour</Label>
+              <input
+                type="color"
+                value={imageSettings.overlayColor}
+                onChange={(e) => setImageSettings((s) => ({ ...s, overlayColor: e.target.value }))}
+                aria-label="Overlay colour"
+                className="size-9 cursor-pointer rounded-md border border-border/70 bg-transparent p-0.5"
+              />
+              <Input
+                value={imageSettings.overlayColor}
+                onChange={(e) => setImageSettings((s) => ({ ...s, overlayColor: e.target.value }))}
+                className="h-9 flex-1 font-mono text-[11px]"
+                spellCheck={false}
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="cursor-pointer gap-1.5 text-[11px]"
+                onClick={() => setImageSettings({ ...DEFAULT_IMAGE_SETTINGS })}
+              >
+                <RotateCcw className="size-3.5" /> Reset
+              </Button>
+            </div>
+          </div>
+
+          <div className="mt-4 flex justify-end">
+            <Button type="button" size="sm" className="cursor-pointer gap-2" onClick={saveShader}>
+              <Send className="size-3.5" /> Save background
+            </Button>
+          </div>
         </Card>
       ) : mode === "custom" ? (
         <Card title="Custom background">

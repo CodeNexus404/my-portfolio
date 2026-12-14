@@ -3,6 +3,7 @@ import { mutation, query, type MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { requireOwner } from "./guards";
 import {
+  imageSettingsValidator,
   shaderShapeValidator,
   shaderParamsValidator,
 } from "./schema";
@@ -107,7 +108,10 @@ export const getEditable = query({
         intro: null,
         marquee: null,
       },
-      background: content.background ?? DEFAULT_BACKGROUND,
+      background: {
+        ...(content.background ?? DEFAULT_BACKGROUND),
+        imageSettings: content.background?.imageSettings ?? null,
+      },
       backgroundImageUrl,
     };
   },
@@ -295,6 +299,7 @@ export const updateBackground = mutation({
       imageStorageId: v.optional(v.id("_storage")),
       customType: v.optional(v.union(v.literal("html"), v.literal("react"))),
       customCss: v.optional(v.string()),
+      imageSettings: v.optional(imageSettingsValidator),
     }),
   },
   handler: async (ctx, args) => {

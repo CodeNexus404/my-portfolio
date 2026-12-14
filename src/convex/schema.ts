@@ -31,6 +31,24 @@ export const shaderShapeValidator = v.union(
   v.literal("sphere"),
 );
 
+/**
+ * Framing/adjustment applied to an uploaded background image, so the owner can
+ * crop, zoom, rotate and grade a photo without editing it in another tool.
+ */
+export const imageSettingsValidator = v.object({
+  fit: v.union(v.literal("cover"), v.literal("contain"), v.literal("fill")),
+  positionX: v.number(),
+  positionY: v.number(),
+  scale: v.number(),
+  rotation: v.number(),
+  brightness: v.number(),
+  contrast: v.number(),
+  saturate: v.number(),
+  blur: v.number(),
+  overlayColor: v.string(),
+  overlayOpacity: v.number(),
+});
+
 export const shaderParamsValidator = v.object({
   softness: v.number(),
   intensity: v.number(),
@@ -124,6 +142,8 @@ const schema = defineSchema(
           imageStorageId: v.optional(v.id("_storage")),
           customType: v.optional(v.union(v.literal("html"), v.literal("react"))),
           customCss: v.optional(v.string()),
+          // Framing/colour adjustments for the uploaded background image.
+          imageSettings: v.optional(imageSettingsValidator),
         }),
       ),
     }),
