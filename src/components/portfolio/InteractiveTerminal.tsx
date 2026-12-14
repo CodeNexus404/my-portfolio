@@ -7,7 +7,16 @@ import { useScopedTheme } from "@/theme/theme";
 import { cn } from "@/lib/utils";
 
 type TerminalLine = {
-  type: "input" | "output" | "error" | "system" | "header" | "accent" | "loading" | "link";
+  type:
+    | "input"
+    | "output"
+    | "error"
+    | "system"
+    | "header"
+    | "accent"
+    | "loading"
+    | "link"
+    | "spacer";
   text: string;
 };
 
@@ -311,7 +320,9 @@ export default function InteractiveTerminal({ className }: { className?: string 
   }, [lines]);
 
   const push = (echoed: TerminalLine, out: TerminalLine[], typed: string) => {
-    setLines((prev) => [...prev, echoed, ...out, { type: "output", text: "" }]);
+    // Close every command with a small breathing gap before the next prompt.
+    // `spacer` renders as a short fixed-height row rather than a full blank line.
+    setLines((prev) => [...prev, echoed, ...out, { type: "spacer", text: "" }]);
     setHistory((h) => [typed, ...h]);
     setHistoryIndex(-1);
   };
@@ -434,7 +445,12 @@ export default function InteractiveTerminal({ className }: { className?: string 
           ...skills.groups.flatMap(
             (group): TerminalLine[] => [
               { type: "accent", text: `${group.label}:` },
-              { type: "output", text: `${group.items.join(" · ")}` },
+              // `items` are { name, icon } objects — render the names, not the
+              // raw objects (which stringify to "[object Object]").
+              {
+                type: "output",
+                text: group.items.map((item) => item.name).join(" · "),
+              },
               { type: "output", text: "" },
             ],
           ),
@@ -1061,9 +1077,11 @@ export default function InteractiveTerminal({ className }: { className?: string 
                 line.type === "header" && "mt-1 font-bold tracking-[0.2em] text-foreground",
                 line.type === "accent" && "text-accent",
                 line.type === "loading" && "animate-pulse text-muted-foreground/55",
+                // Compact gap between one command's output and the next prompt.
+                line.type === "spacer" && "h-2 leading-none",
               )}
             >
-              {linkify(line.text) || "\u00A0"}
+              {line.type === "spacer" ? null : linkify(line.text) || "\u00A0"}
             </div>
           );
         })}
