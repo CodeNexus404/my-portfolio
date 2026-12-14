@@ -180,9 +180,48 @@ npm run build      # outputs to dist/
 npm run preview    # serve the build locally
 ```
 
-For production with a live backend, set `VITE_CONVEX_URL` (and the Convex auth env
-vars) in your host's environment, then build and deploy `dist/` to a static host
-(e.g. Vercel). Deploy backend code with `npx convex deploy`.
+### Deploying to Vercel
+
+The site runs at **https://sahilshedge.vercel.app**, backed by the Convex
+**production** deployment (`adventurous-spider-455`).
+
+**1. Convex production environment** — these live on the Convex deployment, not
+on Vercel:
+
+```bash
+npx @convex-dev/auth --prod --web-server-url https://sahilshedge.vercel.app
+npx convex env set --prod OWNER_EMAIL you@example.com
+npx convex env set --prod RESEND_API_KEY re_xxxxxxxx
+npx convex env set --prod RESEND_FROM "Sahil Shedge <onboarding@resend.dev>"
+```
+
+`CONVEX_SITE_URL` is injected by Convex — don't set it. `SITE_URL` must exactly
+match the deployed origin or email sign-in will loop.
+
+**2. Vercel project settings**:
+
+| Setting | Value |
+|---|---|
+| Project name | `sahilshedge` (this determines the `.vercel.app` hostname) |
+| Framework | Vite |
+| Root directory | `./` |
+| Build command | `npx convex deploy --cmd 'npm run build' --cmd-url-env-var-name VITE_CONVEX_URL` |
+| Output directory | `dist` |
+| Node.js | 22.x |
+
+Environment variable (Production scope only): `CONVEX_DEPLOY_KEY` — a **production**
+deploy key from the Convex dashboard. Do **not** set `VITE_CONVEX_URL` by hand;
+the build command injects it. If it's missing, the build still succeeds but ships
+the offline shim (mock data, no auth, no dashboard).
+
+**3. SPA routing** — `vercel.json` rewrites all paths to `index.html` so
+`/auth` and `/dashboard` survive a refresh.
+
+**Email caveat:** Resend's `onboarding@resend.dev` test sender only delivers to
+the Resend account owner's own address. Owner notifications arrive, but replies
+to visitors won't until you verify a domain at
+[resend.com/domains](https://resend.com/domains) and point `RESEND_FROM` at a
+sender on it — no code change needed, just update the env var.
 
 ---
 
