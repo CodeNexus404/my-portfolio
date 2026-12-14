@@ -72,8 +72,8 @@ export const replyToMessage = action({
           body: JSON.stringify({
             from,
             to: [message.email],
-            reply_to: "shedgesahil2005@gmail.com",
-            subject: "Re: your message from sahilshedge.dev",
+            reply_to: OWNER_EMAIL,
+            subject: "Re: your message from sahilshedge.vercel.app",
             text: `Hi ${message.name},\n\n${reply}\n\n— Sahil Shedge\nhttps://github.com/CodeNexus404`,
           }),
         });

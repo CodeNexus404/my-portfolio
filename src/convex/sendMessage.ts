@@ -2,6 +2,7 @@
 
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { action } from "./_generated/server";
 import { ownerEmail } from "./guards";
 
@@ -23,7 +24,14 @@ export const sendMessage = action({
     email: v.string(),
     message: v.string(),
   },
-  handler: async (ctx, args) => {
+  handler: async (
+    ctx,
+    args,
+  ): Promise<{
+    id: Id<"contactMessages">;
+    emailed: boolean;
+    emailError: string | undefined;
+  }> => {
     const name = args.name.trim().slice(0, 120);
     const email = args.email.trim().slice(0, 200);
     const message = args.message.trim().slice(0, 4000);
@@ -36,11 +44,14 @@ export const sendMessage = action({
     }
 
     // ── Persist to the dashboard inbox ──────────────────────────────
-    const id = await ctx.runMutation(internal.messages.insertMessageInternal, {
-      name,
-      email,
-      message,
-    });
+    const id: Id<"contactMessages"> = await ctx.runMutation(
+      internal.messages.insertMessageInternal,
+      {
+        name,
+        email,
+        message,
+      },
+    );
 
     // ── Email the owner a notification via Resend ───────────────────
     let emailed = false;
@@ -66,8 +77,8 @@ export const sendMessage = action({
             from,
             to: [ownerEmail()],
             reply_to: email,
-            subject: `New message from ${name} — sahilshedge.dev`,
-            text: `You got a new message on sahilshedge.dev\n\nFrom: ${name} <${email}>\n\n${message}\n\nReply to this email or open the dashboard inbox at /dashboard.`,
+            subject: `New message from ${name} — sahilshedge.vercel.app`,
+            text: `You got a new message on sahilshedge.vercel.app\n\nFrom: ${name} <${email}>\n\n${message}\n\nReply to this email or open the dashboard inbox at /dashboard.`,
           }),
         });
         if (res.ok) {

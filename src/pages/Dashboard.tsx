@@ -178,11 +178,14 @@ function unreadBadgeCount(n: number) {
   return n > 99 ? 99 : n;
 }
 
-type EmailStatus = {
-  configured: boolean;
-  from: string;
-  usingTestSender: boolean;
-} | null;
+type EmailStatus =
+  | {
+      configured: boolean;
+      from: string;
+      usingTestSender: boolean;
+    }
+  | null
+  | undefined;
 
 /**
  * Live Resend health + domain-verification checklist for the owner. Reads the

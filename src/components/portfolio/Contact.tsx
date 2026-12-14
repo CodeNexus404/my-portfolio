@@ -5,7 +5,7 @@ import { Mail, Send } from "lucide-react";
 import { useState } from "react";
 import SectionHeader from "./SectionHeader";
 import Spotlight from "./Spotlight";
-import { useMutation } from "convex/react";
+import { useAction } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { profile } from "@/data/portfolio";
 
@@ -15,7 +15,7 @@ export default function Contact() {
   const [message, setMessage] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [sending, setSending] = useState(false);
-  const sendMessage = useMutation(api.sendMessage.sendMessage);
+  const sendMessage = useAction(api.sendMessage.sendMessage);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
