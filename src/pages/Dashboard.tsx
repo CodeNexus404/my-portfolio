@@ -188,11 +188,9 @@ type EmailStatus =
   | undefined;
 
 /**
- * Live Resend health + domain-verification checklist for the owner. Reads the
- * emailStatus query (which reflects the deployment's RESEND_API_KEY / RESEND_FROM)
- * so the owner can see at a glance whether dashboard replies AND login OTPs will
- * actually be emailed out, and what's left to do for reliable delivery. Both the
- * reply feature and the email-OTP login share this same RESEND config.
+ * Live Resend health indicator for the owner. Reads the emailStatus query (which
+ * reflects the deployment's RESEND_API_KEY) so the owner can see whether email
+ * is wired up on this deployment.
  */
 function ResendChecklist({ status }: { status: EmailStatus }) {
   if (status === undefined) {
@@ -204,16 +202,7 @@ function ResendChecklist({ status }: { status: EmailStatus }) {
       label: "RESEND_API_KEY configured",
       done: status?.configured ?? false,
     },
-    {
-      label: "Verified sending domain (not the resend.dev test sender)",
-      done: status ? !status.usingTestSender : false,
-    },
-    {
-      label: "Applies to login OTPs too (same RESEND_FROM)",
-      done: status ? !status.usingTestSender : false,
-    },
   ];
-  const allDone = steps.every((s) => s.done);
 
   return (
     <div className="mt-4 rounded-xl border border-border/70 bg-background/40 p-4">
@@ -258,31 +247,18 @@ function ResendChecklist({ status }: { status: EmailStatus }) {
           : "Sending as: Sahil Shedge <onboarding@resend.dev>"}
       </p>
 
-      {!allDone ? (
+      {status?.configured ? (
+        <p className="mt-3 text-[11px] leading-relaxed text-emerald-500">
+          ✓ Email is active — dashboard replies and login OTPs will be sent.
+        </p>
+      ) : (
         <div className="mt-3 rounded-lg border border-primary/20 bg-primary/5 p-3">
           <p className="text-[11px] leading-relaxed text-muted-foreground">
-            {!status?.configured ? (
-              <>
-                Set <span className="font-mono text-foreground">RESEND_API_KEY</span> in
-                your Convex deployment to enable emailing replies. Replies are still
-                saved in this inbox.
-              </>
-            ) : (
-              <>
-                You're on Resend's test sender, so replies and login OTPs may land in
-                spam or be blocked. Verify a domain at{" "}
-                <span className="font-mono text-foreground">resend.com/domains</span> and
-                update <span className="font-mono text-foreground">RESEND_FROM</span> to a
-                sender on that domain for reliable delivery. The same sender is used for
-                both dashboard replies and the email-OTP login.
-              </>
-            )}
+            Set <span className="font-mono text-foreground">RESEND_API_KEY</span> in your
+            Convex deployment to enable emailing replies. Replies are still saved in this
+            inbox.
           </p>
         </div>
-      ) : (
-        <p className="mt-3 text-[11px] leading-relaxed text-emerald-500">
-          ✓ Fully configured — dashboard replies and login OTPs will be delivered.
-        </p>
       )}
     </div>
   );
