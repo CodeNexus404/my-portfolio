@@ -156,7 +156,7 @@ export default function Contact() {
                     ) : (
                       <>
                         <Send className="size-4" />
-                        send_message()
+                        Send message
                       </>
                     )}
                   </button>

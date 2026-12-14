@@ -160,6 +160,30 @@ export type Experience = {
 
 export const experience: Experience[] = [
   {
+    role: "Full-Stack Developer Intern",
+    company: "Adpixell Media Global LLC",
+    companySite: "",
+    startDate: "Jul 2026",
+    endDate: "Oct 2026",
+    current: false,
+    description: [
+      "Built lead-sourcing services for ALIS (AirPixel Lead Intelligence System): pulled business listings from Google Places and Apify, cached responses in Redis to cut repeat lookups and latency, then normalised the records into one consistent shape for the rest of the pipeline.",
+      "Implemented backend services for page-speed auditing and WHOIS lookups, giving ALIS the technical signals used to score and qualify incoming leads.",
+      "Designed UI for ALIS, turning the raw lead data and service output into screens the team could actually work from.",
+      "Contributed inside an existing production codebase rather than greenfield work: resolved merge conflicts, followed the team's Git/GitHub branching and review flow, and coordinated changes with other contributors so work landed without breaking theirs.",
+      "Shipped a tool the team adopted for day-to-day lead generation, and built up practical experience in collaborative development, code review and team communication.",
+    ],
+    technologies: [
+      "Google Places API",
+      "Apify",
+      "Redis",
+      "Node.js",
+      "WHOIS",
+      "Git",
+      "GitHub",
+    ],
+  },
+  {
     role: "Full-Stack Developer",
     company: "Independent Projects",
     companySite: "https://github.com/CodeNexus404",
