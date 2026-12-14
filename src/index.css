@@ -196,6 +196,21 @@
   --sidebar-ring: hsl(193 85% 45%);
 }
 
+/* ── Terminal console ──────────────────────────────────────────────────────────
+   The terminal is a deliberately dark console in BOTH themes (it mimics a real
+   shell). Its text must therefore use fixed dark-console tones rather than the
+   page tokens: in light mode --foreground is near-black, which vanished against
+   the black surface. Setting `color` here gives every child that has no explicit
+   color a readable default, and the variables below back the token-based classes
+   inside .terminal-surface. */
+.terminal-surface {
+  --foreground: hsl(220 10% 92%);
+  --muted-foreground: hsl(215 15% 62%);
+  --accent: hsl(193 85% 66%);
+  --border: hsl(240 16% 20%);
+  color: var(--foreground);
+}
+
 .theme-dark {
   color-scheme: dark;
   --background: hsl(240 15% 2.5%);

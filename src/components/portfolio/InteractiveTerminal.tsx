@@ -1007,7 +1007,7 @@ export default function InteractiveTerminal({ className }: { className?: string 
       onMouseEnter={() => (hovering.current = true)}
       onMouseLeave={() => (hovering.current = false)}
       className={cn(
-        "relative overflow-hidden rounded-2xl border border-white/[0.10] bg-black/90 font-mono text-[13px] text-left shadow-[0_20px_60px_-15px_rgba(0,0,0,0.8)] backdrop-blur-2xl",
+        "terminal-surface relative overflow-hidden rounded-2xl border border-white/[0.10] bg-black/90 font-mono text-[13px] text-left shadow-[0_20px_60px_-15px_rgba(0,0,0,0.8)] backdrop-blur-2xl",
         className,
       )}
     >
