@@ -93,7 +93,7 @@ const state: State = {
     about: [""],
     objective: "",
     socials: [],
-    resumeUrl: "/resume.pdf",
+    resumeUrl: "https://sahilshedge.vercel.app/resume.pdf",
   },
   projects: (seed.projects as Project[]).map((p) => ({ ...p })),
   resumeStorageId: null,

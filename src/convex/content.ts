@@ -43,7 +43,6 @@ export const getEditable = query({
     const backgroundImageUrl = content.background?.imageStorageId
       ? await ctx.storage.getUrl(content.background.imageStorageId)
       : null;
-
     const experiences = await ctx.db
       .query("experiences")
       .withIndex("by_order")
@@ -60,6 +59,7 @@ export const getEditable = query({
         objective: content.objective,
         socials: content.socials,
         resumeUrl,
+        resumeStorageId: content.resumeStorageId,
         terminal: content.terminal ?? {
           prompt: "sahil@portfolio:~$",
           bootLines: [],

@@ -67,7 +67,7 @@ export const profile = {
   ],
   /** Served from /public — replace public/resume.pdf with your real resume.
    *  The navbar downloads it as Sahil-Shedge-Resume.pdf. */
-  resumeHref: "/resume.pdf",
+  resumeHref: "https://sahilshedge.vercel.app/resume.pdf",
 };
 
 export type Project = {

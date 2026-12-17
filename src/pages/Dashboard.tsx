@@ -10,6 +10,7 @@ import {
   Mail,
   MailOpen,
   Plus,
+  Save,
   Send,
   ShieldCheck,
   Trash2,
@@ -2702,13 +2703,12 @@ function ResumeTab() {
   const data = useQuery(api.content.getEditable);
   const createUploadUrl = useMutation(api.content.createUploadUrl);
   const setResume = useMutation(api.content.setResume);
-  const resetResume = useMutation(api.content.resetResume);
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   // Metadata for the most recently uploaded file (name + size), shown until the
-  // query refreshes. Cleared on reset.
+  // query refreshes. Cleared on save.
   const [meta, setMeta] = useState<{ name: string; size: number } | null>(null);
-  const [resetting, setResetting] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const resumeUrl = data?.content.resumeUrl ?? staticProfile.resumeHref;
   const hasCustom = Boolean(data?.content.resumeUrl);
@@ -2754,16 +2754,21 @@ function ResumeTab() {
     if (file) await upload(file);
   };
 
-  const handleReset = async () => {
-    setResetting(true);
+  const handleSave = async () => {
+    setSaving(true);
     try {
-      await resetResume();
-      setMeta(null);
-      toast.success("Reset to default /public/resume.pdf.");
+      const storageId = data?.content.resumeStorageId;
+      if (!storageId) {
+        toast.error("No resume uploaded to save.");
+        return;
+      }
+      // Re-commit the uploaded resume so it's persisted and served at the production URL.
+      await setResume({ storageId: storageId as Doc<"siteContent">["resumeStorageId"] & string });
+      toast.success("Resume saved — served at https://sahilshedge.vercel.app/resume.pdf.");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Reset failed.");
+      toast.error(err instanceof Error ? err.message : "Save failed.");
     } finally {
-      setResetting(false);
+      setSaving(false);
     }
   };
 
@@ -2772,7 +2777,7 @@ function ResumeTab() {
       <div className="flex items-center justify-between">
         <h3 className="text-base font-bold tracking-tight">Resume</h3>
         <span className="rounded-full border border-border/70 bg-background px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground">
-          {hasCustom ? "custom upload" : "default /public/resume.pdf"}
+          {hasCustom ? "custom upload" : "default https://sahilshedge.vercel.app/resume.pdf"}
         </span>
       </div>
 
@@ -2829,11 +2834,11 @@ function ResumeTab() {
               variant="outline"
               size="sm"
               className="cursor-pointer gap-2 self-start"
-              onClick={handleReset}
-              disabled={resetting}
+              onClick={handleSave}
+              disabled={saving}
             >
-              {resetting ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
-              Reset to default resume
+              {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
+              Save resume
             </Button>
           ) : null}
         </div>
