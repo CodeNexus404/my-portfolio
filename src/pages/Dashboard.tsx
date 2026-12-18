@@ -16,6 +16,9 @@ import {
   Trash2,
   Upload,
   RotateCcw,
+  FileText,
+  CheckCircle2,
+  ExternalLink,
 } from "lucide-react";
 import { useEffect, useMemo, useState, useContext } from "react";
 import { useNavigate } from "react-router";
@@ -2705,13 +2708,37 @@ function ResumeTab() {
   const setResume = useMutation(api.content.setResume);
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
-  // Metadata for the most recently uploaded file (name + size), shown until the
-  // query refreshes. Cleared on save.
-  const [meta, setMeta] = useState<{ name: string; size: number } | null>(null);
   const [saving, setSaving] = useState(false);
+  // The most recently selected file — uploaded to Convex Storage immediately,
+  // previewed locally, and persisted to siteContent only when Save is clicked.
+  const [pending, setPending] = useState<{
+    storageId: string;
+    name: string;
+    size: number;
+    previewUrl: string;
+  } | null>(null);
 
-  const resumeUrl = data?.content.resumeUrl ?? staticProfile.resumeHref;
-  const hasCustom = Boolean(data?.content.resumeUrl);
+  const savedUrl = data?.content.resumeUrl ?? staticProfile.resumeHref;
+  const hasSavedCustom = Boolean(data?.content.resumeUrl);
+  // Unsaved selection wins for the preview so the admin sees exactly what they picked.
+  const previewUrl = pending?.previewUrl ?? savedUrl;
+
+  // Once the saved storageId catches up with the pending one, drop the local
+  // object URL (Convex now serves the same file).
+  useEffect(() => {
+    if (pending && data?.content.resumeStorageId === pending.storageId) {
+      URL.revokeObjectURL(pending.previewUrl);
+      setPending(null);
+    }
+  }, [data?.content.resumeStorageId, pending]);
+
+  // Revoke the local object URL if the tab unmounts with an unsaved selection.
+  useEffect(() => {
+    return () => {
+      if (pending) URL.revokeObjectURL(pending.previewUrl);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const formatSize = (bytes: number) => {
     if (bytes < 1024) return `${bytes} B`;
@@ -2738,9 +2765,14 @@ function ResumeTab() {
       });
       if (!res.ok) throw new Error(`Upload failed (${res.status}).`);
       const { storageId } = (await res.json()) as { storageId: string };
-      await setResume({ storageId: storageId as Doc<"siteContent">["resumeStorageId"] & string });
-      setMeta({ name: file.name, size: file.size });
-      toast.success("Resume updated.");
+      if (pending) URL.revokeObjectURL(pending.previewUrl);
+      setPending({
+        storageId,
+        name: file.name,
+        size: file.size,
+        previewUrl: URL.createObjectURL(file),
+      });
+      toast.success("Resume uploaded — preview ready. Click Save to publish.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Upload failed.");
     } finally {
@@ -2757,14 +2789,13 @@ function ResumeTab() {
   const handleSave = async () => {
     setSaving(true);
     try {
-      const storageId = data?.content.resumeStorageId;
+      const storageId = pending?.storageId ?? data?.content.resumeStorageId;
       if (!storageId) {
         toast.error("No resume uploaded to save.");
         return;
       }
-      // Re-commit the uploaded resume so it's persisted and served at the production URL.
       await setResume({ storageId: storageId as Doc<"siteContent">["resumeStorageId"] & string });
-      toast.success("Resume saved — served at https://sahilshedge.vercel.app/resume.pdf.");
+      toast.success("Resume saved — public links now use the uploaded PDF.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Save failed.");
     } finally {
@@ -2772,16 +2803,43 @@ function ResumeTab() {
     }
   };
 
+  const canSave = Boolean(pending?.storageId);
+  const statusLabel = pending
+    ? "Unsaved upload"
+    : hasSavedCustom
+      ? "Uploaded via dashboard"
+      : "Static /resume.pdf";
+
   return (
     <div className="flex flex-col gap-5 rounded-xl border border-border/70 bg-card p-5">
-      <div className="flex items-center justify-between">
-        <h3 className="text-base font-bold tracking-tight">Resume</h3>
-        <span className="rounded-full border border-border/70 bg-background px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground">
-          {hasCustom ? "custom upload" : "default https://sahilshedge.vercel.app/resume.pdf"}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <span className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <FileText className="size-4.5" />
+          </span>
+          <div>
+            <h3 className="text-base font-bold tracking-tight">Resume</h3>
+            <p className="text-xs text-muted-foreground">
+              Upload a PDF, preview it, then save to make it live.
+            </p>
+          </div>
+        </div>
+        <span
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px]",
+            pending
+              ? "border-amber-500/30 bg-amber-500/10 text-amber-500"
+              : hasSavedCustom
+                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-500"
+                : "border-border/70 bg-background text-muted-foreground",
+          )}
+        >
+          <span className="size-1.5 rounded-full bg-current" />
+          {statusLabel}
         </span>
       </div>
 
-      {/* Upload controls (left) + scrollable preview (right) */}
+      {/* Upload controls (left) + live preview (right) */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <div className="flex flex-col gap-4">
           <label
@@ -2797,59 +2855,98 @@ function ResumeTab() {
               if (file) upload(file);
             }}
             className={cn(
-              "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-8 text-center text-sm transition-colors",
+              "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-10 text-center text-sm transition-colors",
               dragOver
                 ? "border-primary/60 bg-primary/10 text-foreground"
                 : "border-border bg-background text-muted-foreground hover:border-primary/40",
             )}
           >
-            <Upload className="size-5" />
-            {uploading ? "Uploading…" : "Click to choose a PDF, or drop it here"}
-            <input type="file" accept="application/pdf" className="hidden" onChange={onFile} disabled={uploading} />
+            {uploading ? (
+              <Loader2 className="size-5 animate-spin" />
+            ) : (
+              <Upload className="size-5" />
+            )}
+            <span className="font-medium">
+              {uploading ? "Uploading…" : "Click to choose a PDF, or drop it here"}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              PDF only · max 5 MB
+            </span>
+            <input
+              type="file"
+              accept="application/pdf"
+              className="hidden"
+              onChange={onFile}
+              disabled={uploading || saving}
+            />
           </label>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <a
-              href={resumeUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm text-primary underline-offset-4 hover:underline"
-            >
-              Open full size ↗
-            </a>
-            {meta ? (
-              <span className="text-xs text-muted-foreground">
-                {meta.name} · {formatSize(meta.size)}
-              </span>
-            ) : (
-              <span className="text-xs text-muted-foreground">
-                PDF · max 5 MB · replaces the file linked in the navbar &amp; hero
-              </span>
-            )}
-          </div>
+          {pending ? (
+            <div className="rounded-lg border border-primary/20 bg-primary/5 p-3">
+              <p className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                <FileText className="size-3.5 text-primary" />
+                {pending.name}
+                <span className="font-normal text-muted-foreground">
+                  · {formatSize(pending.size)}
+                </span>
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Uploaded to Convex Storage. Press Save to apply it to the site.
+              </p>
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {hasSavedCustom
+                ? "Currently serving the resume uploaded through this dashboard."
+                : "Currently serving the static resume from public/resume.pdf."}
+            </p>
+          )}
 
-          {hasCustom ? (
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
-              variant="outline"
               size="sm"
-              className="cursor-pointer gap-2 self-start"
+              className="cursor-pointer gap-2"
               onClick={handleSave}
-              disabled={saving}
+              disabled={!canSave || saving || uploading}
             >
-              {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
+              {saving ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Save className="size-3.5" />
+              )}
               Save resume
             </Button>
-          ) : null}
+            <a
+              href={previewUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-sm text-primary underline-offset-4 hover:underline"
+            >
+              Open full size <ExternalLink className="size-3.5" />
+            </a>
+          </div>
         </div>
 
         {/* Live preview — tall, independently scrollable so the PDF reads naturally */}
-        <div className="overflow-hidden rounded-lg border border-border/70 bg-background">
-          <iframe
-            src={`${resumeUrl}#toolbar=0&view=FitH`}
-            title="Resume preview"
-            className="h-80 w-full lg:h-[36rem]"
-          />
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              Preview
+            </span>
+            {pending ? (
+              <span className="inline-flex items-center gap-1 text-[11px] text-amber-500">
+                <CheckCircle2 className="size-3" /> Selected file
+              </span>
+            ) : null}
+          </div>
+          <div className="overflow-hidden rounded-lg border border-border/70 bg-background">
+            <iframe
+              src={`${previewUrl}#toolbar=0&view=FitH`}
+              title="Resume preview"
+              className="h-80 w-full lg:h-[36rem]"
+            />
+          </div>
         </div>
       </div>
     </div>
